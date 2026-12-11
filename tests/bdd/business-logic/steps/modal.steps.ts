@@ -52,14 +52,6 @@ When(
   },
 );
 
-When('I press Escape in the modal', { timeout: STEP_TIMEOUT }, async function (this: CustomWorld) {
-  await getPageObject(this).pressModalEscape();
-});
-
-When('I click the modal backdrop', { timeout: STEP_TIMEOUT }, async function (this: CustomWorld) {
-  await getPageObject(this).clickBackdrop();
-});
-
 When(
   'I resize the viewport to {int} by {int}',
   { timeout: STEP_TIMEOUT },

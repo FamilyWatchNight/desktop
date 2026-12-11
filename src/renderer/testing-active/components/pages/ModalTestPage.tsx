@@ -15,8 +15,6 @@ import { DestructiveConfirmation } from '../../../components/elements/feedback';
 export default function ModalTestPage(): React.ReactElement {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isConfirmationOpen, setIsConfirmationOpen] = useState(false);
-  const [closeOnEscape, setCloseOnEscape] = useState(true);
-  const [closeOnBackdrop, setCloseOnBackdrop] = useState(true);
   const [outcome, setOutcome] = useState('No action yet');
 
   const openConfirmation = (): void => {
@@ -34,8 +32,6 @@ export default function ModalTestPage(): React.ReactElement {
           isOpen={isModalOpen}
           title="Sample modal"
           description="A generic modal with independent action areas."
-          closeOnEscape={closeOnEscape}
-          closeOnBackdrop={closeOnBackdrop}
           onCancel={() => setIsModalOpen(false)}
           leftActions={
             <Button testId="modal-left-action" variant="secondary">
@@ -87,25 +83,7 @@ export default function ModalTestPage(): React.ReactElement {
         />
       </Section>
 
-      <Section title="Dismissal options">
-        <label>
-          Close with Escape
-          <input
-            type="checkbox"
-            checked={closeOnEscape}
-            onChange={(event) => setCloseOnEscape(event.target.checked)}
-            data-testid="modal-escape-enabled"
-          />
-        </label>
-        <label>
-          Close with backdrop
-          <input
-            type="checkbox"
-            checked={closeOnBackdrop}
-            onChange={(event) => setCloseOnBackdrop(event.target.checked)}
-            data-testid="modal-backdrop-enabled"
-          />
-        </label>
+      <Section title="Outcome">
         <div role="status" data-testid="modal-test-outcome">
           {outcome}
         </div>
