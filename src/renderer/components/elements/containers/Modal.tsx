@@ -8,8 +8,8 @@ the Free Software Foundation, version 3.
 
 import { getCurrentFocusKey, setFocus } from '@noriginmedia/norigin-spatial-navigation-core';
 import { FocusContext } from '@noriginmedia/norigin-spatial-navigation-react';
-import React, { useCallback, useEffect, useId, useLayoutEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
+import { Dialog } from 'radix-ui';
+import React, { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useNavigationFocusable } from '../../../contexts/useNavigationFocusable';
@@ -55,8 +55,6 @@ export interface ModalProps {
   children?: React.ReactNode;
   leftActions?: React.ReactNode;
   rightActions?: React.ReactNode;
-  closeOnEscape?: boolean;
-  closeOnBackdrop?: boolean;
   showCloseButton?: boolean;
   onCancel: () => void;
 }
@@ -68,20 +66,14 @@ export function Modal({
   children,
   leftActions,
   rightActions,
-  closeOnEscape = true,
-  closeOnBackdrop = true,
   showCloseButton = true,
   onCancel,
 }: ModalProps): React.ReactElement | null {
   const { t } = useTranslation('common');
-  const titleId = useId();
-  const descriptionId = useId();
-  const backdropRef = useRef<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLElement | null>(null);
   const actionsRef = useRef<HTMLDivElement | null>(null);
   const previousActiveElement = useRef<HTMLElement | null>(null);
   const previousFocusKey = useRef<string | null>(null);
-  const inertElements = useRef<Array<{ element: HTMLElement; wasInert: boolean }>>([]);
   const {
     ref: navigationRef,
     focusKey,
@@ -96,47 +88,13 @@ export function Modal({
     },
     [navigationRef],
   );
+  const handleOpenAutoFocus = useCallback(
+    (event: Event): void => {
+      event.preventDefault();
+      previousActiveElement.current =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      previousFocusKey.current = getCurrentFocusKey() ?? null;
 
-  useLayoutEffect(() => {
-    if (!isOpen) return undefined;
-
-    previousActiveElement.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    previousFocusKey.current = getCurrentFocusKey() ?? null;
-
-    inertElements.current = Array.from(document.body.children)
-      .filter(
-        (element): element is HTMLElement =>
-          element instanceof HTMLElement && element !== backdropRef.current,
-      )
-      .map((element) => {
-        const wasInert = element.hasAttribute('inert');
-        element.setAttribute('inert', '');
-        return { element, wasInert };
-      });
-
-    return () => {
-      inertElements.current.forEach(({ element, wasInert }) => {
-        if (!wasInert) {
-          element.removeAttribute('inert');
-        }
-      });
-      inertElements.current = [];
-
-      const opener = previousActiveElement.current;
-      if (opener?.isConnected && !opener.closest('[inert]')) {
-        opener.focus({ preventScroll: true });
-      }
-      if (previousFocusKey.current) {
-        setFocus(previousFocusKey.current);
-      }
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return undefined;
-
-    const frame = window.requestAnimationFrame(() => {
       const dialog = dialogRef.current;
       if (!dialog) return;
 
@@ -150,73 +108,45 @@ export function Modal({
         dialog;
 
       focusSelf();
-      target?.focus({ preventScroll: true });
-    });
+      target.focus({ preventScroll: true });
+    },
+    [focusSelf],
+  );
+  const handleCloseAutoFocus = useCallback((event: Event): void => {
+    event.preventDefault();
 
-    return () => window.cancelAnimationFrame(frame);
-  }, [focusSelf, isOpen]);
+    const opener = previousActiveElement.current;
+    if (opener?.isConnected && !opener.closest('[inert]')) {
+      opener.focus({ preventScroll: true });
+    }
+    if (previousFocusKey.current) {
+      setFocus(previousFocusKey.current);
+    }
 
-  if (!isOpen) {
-    return null;
-  }
+    previousActiveElement.current = null;
+    previousFocusKey.current = null;
+  }, []);
 
-  return createPortal(
-    <FocusContext.Provider value={focusKey}>
-      <div
-        ref={backdropRef}
-        className="modal-backdrop"
-        data-testid="modal-backdrop"
-        onClick={(event) => {
-          if (event.target === event.currentTarget && closeOnBackdrop) {
-            onCancel();
-          }
-        }}
-      >
-        <section
-          ref={setDialogRef}
-          className="modal"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={description ? descriptionId : undefined}
-          data-testid="modal"
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && closeOnEscape) {
-              event.preventDefault();
-              onCancel();
-              return;
-            }
-
-            if (event.key !== 'Tab') return;
-
-            const focusableElements = getFocusableElements(dialogRef.current);
-            if (focusableElements.length === 0) {
-              event.preventDefault();
-              dialogRef.current?.focus({ preventScroll: true });
-              return;
-            }
-
-            const first = focusableElements[0];
-            const last = focusableElements[focusableElements.length - 1];
-            const activeElement = document.activeElement;
-
-            if (!dialogRef.current?.contains(activeElement)) {
-              event.preventDefault();
-              (event.shiftKey ? last : first).focus({ preventScroll: true });
-            } else if (event.shiftKey && activeElement === first) {
-              event.preventDefault();
-              last.focus({ preventScroll: true });
-            } else if (!event.shiftKey && activeElement === last) {
-              event.preventDefault();
-              first.focus({ preventScroll: true });
-            }
-          }}
-        >
-          <header className="modal__header">
-            <h2 className="modal__title" id={titleId}>
-              {title}
-            </h2>
+  return (
+    <Dialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Overlay className="modal-backdrop" data-testid="modal-backdrop" />
+        <FocusContext.Provider value={focusKey}>
+          <Dialog.Content
+            ref={setDialogRef}
+            className="modal"
+            aria-modal="true"
+            data-testid="modal"
+            tabIndex={-1}
+            onOpenAutoFocus={handleOpenAutoFocus}
+            onCloseAutoFocus={handleCloseAutoFocus}
+          >
+            <Dialog.Title className="modal__title">{title}</Dialog.Title>
             {showCloseButton && (
               <Button
                 className="modal__close"
@@ -228,34 +158,33 @@ export function Modal({
                 <span aria-hidden="true">×</span>
               </Button>
             )}
-          </header>
-          {description && (
-            <div className="modal__description" id={descriptionId}>
-              {description}
-            </div>
-          )}
-          {children !== undefined && (
-            <div className="modal__content" data-testid="modal-content">
-              {children}
-            </div>
-          )}
-          {(leftActions !== undefined || rightActions !== undefined) && (
-            <div ref={actionsRef} className="modal__actions">
-              {leftActions !== undefined && (
-                <div className="modal__actions-left" data-testid="modal-actions-left">
-                  {leftActions}
-                </div>
-              )}
-              {rightActions !== undefined && (
-                <div className="modal__actions-right" data-testid="modal-actions-right">
-                  {rightActions}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-      </div>
-    </FocusContext.Provider>,
-    document.body,
+            {description && (
+              <Dialog.Description className="modal__description">
+                {description}
+              </Dialog.Description>
+            )}
+            {children !== undefined && (
+              <div className="modal__content" data-testid="modal-content">
+                {children}
+              </div>
+            )}
+            {(leftActions !== undefined || rightActions !== undefined) && (
+              <div ref={actionsRef} className="modal__actions">
+                {leftActions !== undefined && (
+                  <div className="modal__actions-left" data-testid="modal-actions-left">
+                    {leftActions}
+                  </div>
+                )}
+                {rightActions !== undefined && (
+                  <div className="modal__actions-right" data-testid="modal-actions-right">
+                    {rightActions}
+                  </div>
+                )}
+              </div>
+            )}
+          </Dialog.Content>
+        </FocusContext.Provider>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

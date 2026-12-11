@@ -20,7 +20,6 @@ export class ModalTestPage extends BasePage {
     openModal: '[data-testid="modal-open-button"]',
     openConfirmation: '[data-testid="confirmation-open-button"]',
     dialog: '[data-testid="modal"]',
-    backdrop: '[data-testid="modal-backdrop"]',
     confirmationCancel: '[data-testid="destructive-confirmation-cancel"]',
     confirmationConfirm: '[data-testid="destructive-confirmation-confirm"]',
     modalOutcome: '[data-testid="modal-test-outcome"]',
@@ -85,12 +84,6 @@ export class ModalTestPage extends BasePage {
     }
   }
 
-  async pressModalEscape(): Promise<void> {
-    const page = await this.getPage();
-    const dialog = page.locator(this.getSelector('dialog'));
-    await dialog.press('Escape');
-  }
-
   async pressTab(shift = false): Promise<void> {
     const page = await this.getPage();
     await page.keyboard.press(shift ? 'Shift+Tab' : 'Tab');
@@ -111,11 +104,6 @@ export class ModalTestPage extends BasePage {
     await expect(page.locator(this.getSelector('confirmationConfirm'))).toHaveClass(
       /has-nav-focus/,
     );
-  }
-
-  async clickBackdrop(): Promise<void> {
-    const page = await this.getPage();
-    await page.locator(this.getSelector('backdrop')).click({ position: { x: 2, y: 2 } });
   }
 
   async resizeViewport(width: number, height: number): Promise<void> {

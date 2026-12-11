@@ -51,11 +51,15 @@ describe('Modal', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  test('requests cancellation when the backdrop is clicked', () => {
+  test('requests cancellation when the backdrop is clicked', async () => {
     const onCancel = jest.fn();
     render(<Modal isOpen title="Edit profile" onCancel={onCancel} />);
 
-    fireEvent.click(screen.getByTestId('modal-backdrop'));
+    await waitFor(() => expect(screen.getByTestId('modal-close')).toHaveFocus());
+    fireEvent.pointerDown(screen.getByTestId('modal-backdrop'), {
+      button: 0,
+      pointerType: 'mouse',
+    });
 
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
@@ -140,6 +144,31 @@ describe('Modal', () => {
     expect(closeButton).toHaveFocus();
   });
 
+  test('returns Tab focus to the dialog when focus has moved outside it', async () => {
+    const backgroundButton = document.createElement('button');
+    backgroundButton.textContent = 'Background';
+    document.body.appendChild(backgroundButton);
+
+    try {
+      render(
+        <Modal
+          isOpen
+          title="Edit profile"
+          onCancel={jest.fn()}
+          rightActions={<button type="button">Save</button>}
+        />,
+      );
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus());
+      backgroundButton.focus();
+      fireEvent.keyDown(backgroundButton, { key: 'Tab' });
+
+      expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    } finally {
+      backgroundButton.remove();
+    }
+  });
+
   test('focuses the close control when the action area has no focusable control', async () => {
     render(<Modal isOpen title="Details" onCancel={jest.fn()} />);
 
@@ -183,31 +212,9 @@ describe('Modal', () => {
     await waitFor(() => expect(opener).toHaveFocus());
   });
 
-  test('configures Escape and backdrop dismissal independently', () => {
-    const onCancel = jest.fn();
-    const { rerender } = render(
-      <Modal isOpen title="Details" closeOnEscape={false} closeOnBackdrop onCancel={onCancel} />,
-    );
-
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(onCancel).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId('modal-backdrop'));
-    expect(onCancel).toHaveBeenCalledTimes(1);
-
-    onCancel.mockClear();
-    rerender(
-      <Modal isOpen title="Details" closeOnEscape closeOnBackdrop={false} onCancel={onCancel} />,
-    );
-
-    fireEvent.click(screen.getByTestId('modal-backdrop'));
-    expect(onCancel).not.toHaveBeenCalled();
-    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
-    expect(onCancel).toHaveBeenCalledTimes(1);
-  });
-
-  test('makes the background inert while the dialog is open', () => {
+  test('makes the background unavailable while the dialog is open', () => {
     const { container } = render(<Modal isOpen title="Details" onCancel={jest.fn()} />);
 
-    expect(container).toHaveAttribute('inert');
+    expect(container).toHaveAttribute('aria-hidden', 'true');
   });
 });
